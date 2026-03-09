@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detective de Emociones</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:       #1a1a2e;
+  --paper:     #faf7f0;
+  --manila:    #f0e8d0;
+  --manila2:   #e8dfc4;
+  --stamp-s:   #4a9e8a;
+  --stamp-d:   #c0392b;
+  --stamp-dy:  #2c5f8a;
+  --gold:      #c9941a;
+  --muted:     #6b6559;
+  --border:    rgba(26,26,46,0.15);
+  --r:         16px;
+  --shadow:    0 4px 24px rgba(26,26,46,0.12);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: #2a2118;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px 48px;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Wooden desk texture background */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    repeating-linear-gradient(
+      92deg,
+      transparent, transparent 120px,
+      rgba(255,255,255,0.015) 120px, rgba(255,255,255,0.015) 121px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent, transparent 80px,
+      rgba(0,0,0,0.06) 80px, rgba(0,0,0,0.06) 81px
+    ),
+    radial-gradient(ellipse 80% 60% at 50% 30%, #3d2e1e 0%, #231a10 100%);
+  pointer-events:none; z-index:0;
+}
+
+/* Scattered paper corners decoration */
+body::after {
+  content:'';
+  position:fixed;
+  top:-20px; right:-20px;
+  width:180px; height:180px;
+  background:rgba(240,232,208,0.04);
+  transform:rotate(15deg);
+  border-radius:4px;
+  pointer-events:none; z-index:0;
+}
+
+.desk-lamp {
+  position:fixed;
+  top:0; left:50%;
+  transform:translateX(-50%);
+  width:300px; height:200px;
+  background:radial-gradient(ellipse 60% 80% at 50% 0%, rgba(255,220,120,0.18) 0%, transparent 70%);
+  pointer-events:none; z-index:1;
+}
+
+.wrapper {
+  position:relative; z-index:2;
+  width:100%; max-width:660px;
+  margin-top:8px;
+}
+
+/* ═══ SCREENS ═══ */
+.screen { display:none; }
+.screen.active {
+  display:block;
+  animation: pageFlip 0.45s cubic-bezier(.4,0,.2,1) both;
+}
+@keyframes pageFlip {
+  from { opacity:0; transform:translateY(16px) scale(0.98); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+
+/* ═══ FILE FOLDER CARD ═══ */
+.folder {
+  background: var(--paper);
+  border-radius: 2px 2px var(--r) var(--r);
+  box-shadow: var(--shadow), 0 1px 0 var(--manila2) inset;
+  position:relative;
+  overflow:hidden;
+}
+
+.folder::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:4px;
+  background:linear-gradient(90deg, var(--gold) 0%, #e8a820 100%);
+}
+
+/* Folder tab */
+.folder-tab {
+  background: var(--manila);
+  border-radius:6px 6px 0 0;
+  padding:8px 20px 6px;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--muted);
+  border:1px solid var(--border);
+  border-bottom:none;
+  margin-bottom:-1px;
+}
+
+.folder-body { padding: 32px 32px 28px; }
+
+/* ═══ TYPOGRAPHY ═══ */
+h1.case-title {
+  font-family:'DM Serif Display', serif;
+  font-size: clamp(28px, 5vw, 40px);
+  color: var(--ink);
+  line-height:1.15;
+  margin-bottom:10px;
+}
+h1.case-title em {
+  font-style:italic;
+  color:var(--gold);
+}
+
+h2.section-head {
+  font-family:'DM Serif Display', serif;
+  font-size:22px;
+  color:var(--ink);
+  margin-bottom:12px;
+}
+
+p.intro-text {
+  font-size:15px;
+  line-height:1.75;
+  color:var(--muted);
+  margin-bottom:16px;
+}
+
+/* ═══ BADGE ROW ═══ */
+.badge-row { display:flex; gap:10px; flex-wrap:wrap; margin:18px 0 24px; }
+.badge {
+  background:var(--manila);
+  border:1px solid var(--border);
+  border-radius:99px;
+  padding:5px 13px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+}
+
+/* ═══ EVIDENCE CARDS (comparison) ═══ */
+.evidence-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin:20px 0 24px;
+}
+@media(max-width:500px){ .evidence-grid{grid-template-columns:1fr;} }
+
+.evidence-card {
+  border-radius:var(--r);
+  padding:18px 14px;
+  border:2px solid;
+  position:relative;
+  overflow:hidden;
+}
+.evidence-card.tristeza {
+  background:rgba(74,158,138,0.07);
+  border-color:rgba(74,158,138,0.3);
+}
+.evidence-card.depresion {
+  background:rgba(192,57,43,0.06);
+  border-color:rgba(192,57,43,0.25);
+}
+.evidence-card.distimia {
+  background:rgba(44,95,138,0.07);
+  border-color:rgba(44,95,138,0.25);
+}
+
+.ev-icon { font-size:28px; display:block; margin-bottom:8px; }
+.ev-label {
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  margin-bottom:5px;
+}
+.evidence-card.tristeza  .ev-label { color:var(--stamp-s); }
+.evidence-card.depresion .ev-label { color:var(--stamp-d); }
+.evidence-card.distimia  .ev-label { color:var(--stamp-dy); }
+
+.ev-title {
+  font-size:14px;
+  font-weight:700;
+  color:var(--ink);
+  margin-bottom:6px;
+}
+.ev-desc {
+  font-size:12px;
+  color:var(--muted);
+  line-height:1.6;
+}
+
+/* ═══ CLUE STRIPS ═══ */
+.clue-strip {
+  background:var(--manila);
+  border-left:3px solid var(--gold);
+  border-radius:0 var(--r) var(--r) 0;
+  padding:12px 16px;
+  margin-bottom:10px;
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+}
+.clue-icon { font-size:16px; flex-shrink:0; margin-top:1px; }
+.clue-text { font-size:13px; color:var(--muted); line-height:1.6; }
+.clue-text strong { color:var(--ink); }
+
+/* ═══ CASE FILE HEADER ═══ */
+.case-header {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  background:var(--manila);
+  border-radius:var(--r);
+  padding:14px 18px;
+  margin-bottom:20px;
+  border:1px solid var(--border);
+}
+.case-num {
+  width:44px; height:44px;
+  border-radius:50%;
+  background:var(--ink);
+  color:var(--paper);
+  display:flex; align-items:center; justify-content:center;
+  font-family:'DM Serif Display',serif;
+  font-size:18px;
+  flex-shrink:0;
+}
+.case-meta small { display:block; font-size:11px; color:var(--muted); font-weight:600; letter-spacing:.07em; text-transform:uppercase; }
+.case-meta strong { font-size:15px; color:var(--ink); }
+
+/* ═══ TESTIMONIAL BUBBLE ═══ */
+.testimony {
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:20px 20px;
+  margin-bottom:20px;
+  position:relative;
+  box-shadow:0 2px 8px rgba(26,26,46,0.06);
+}
+.testimony::before {
+  content:'"';
+  font-family:'DM Serif Display',serif;
+  font-size:72px;
+  color:var(--manila2);
+  position:absolute;
+  top:-8px; left:12px;
+  line-height:1;
+}
+.testimony p {
+  font-size:15px;
+  line-height:1.8;
+  color:var(--ink);
+  padding-top:8px;
+  position:relative;
+  z-index:1;
+  font-style:italic;
+}
+.testimony-name {
+  margin-top:12px;
+  font-size:12px;
+  font-weight:700;
+  color:var(--muted);
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+/* ═══ ANSWER OPTIONS ═══ */
+.options { display:flex; flex-direction:column; gap:10px; margin-bottom:6px; }
+
+.opt-btn {
+  background:#fff;
+  border:2px solid var(--border);
+  border-radius:var(--r);
+  padding:14px 18px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  cursor:pointer;
+  font-family:'DM Sans',sans-serif;
+  font-size:14px;
+  font-weight:600;
+  color:var(--ink);
+  text-align:left;
+  transition:all 0.2s ease;
+  position:relative;
+  overflow:hidden;
+}
+.opt-btn::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:currentColor;
+  opacity:0;
+  transition:opacity 0.15s;
+}
+.opt-btn:hover:not(:disabled) {
+  border-color:var(--gold);
+  transform:translateX(4px);
+  box-shadow:0 4px 16px rgba(26,26,46,0.1);
+}
+.opt-btn:disabled { cursor:default; transform:none; }
+
+.opt-btn.tristeza:hover:not(:disabled) { border-color:var(--stamp-s); }
+.opt-btn.depresion:hover:not(:disabled){ border-color:var(--stamp-d); }
+.opt-btn.distimia:hover:not(:disabled) { border-color:var(--stamp-dy); }
+
+.opt-btn.correct.tristeza  { border-color:var(--stamp-s); background:rgba(74,158,138,0.08); }
+.opt-btn.correct.depresion { border-color:var(--stamp-d); background:rgba(192,57,43,0.07); }
+.opt-btn.correct.distimia  { border-color:var(--stamp-dy); background:rgba(44,95,138,0.08); }
+.opt-btn.wrong { border-color:#ccc; opacity:0.5; }
+
+.opt-icon {
+  width:36px; height:36px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px;
+  flex-shrink:0;
+}
+.tristeza .opt-icon  { background:rgba(74,158,138,0.12); }
+.depresion .opt-icon { background:rgba(192,57,43,0.1); }
+.distimia .opt-icon  { background:rgba(44,95,138,0.1); }
+
+/* ═══ STAMP ═══ */
+.stamp {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 16px;
+  border-radius:4px;
+  border:2.5px solid;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  transform:rotate(-2deg);
+  margin-bottom:16px;
+}
+.stamp.tristeza  { border-color:var(--stamp-s);  color:var(--stamp-s); }
+.stamp.depresion { border-color:var(--stamp-d);  color:var(--stamp-d); }
+.stamp.distimia  { border-color:var(--stamp-dy); color:var(--stamp-dy); }
+
+/* ═══ FEEDBACK BOX ═══ */
+.feedback-box {
+  border-radius:var(--r);
+  padding:18px 18px;
+  margin-top:16px;
+  display:none;
+  animation:pageFlip 0.3s ease;
+}
+.feedback-box.show { display:block; }
+.feedback-box.ok   { background:rgba(74,158,138,0.08); border:1.5px solid rgba(74,158,138,0.3); }
+.feedback-box.ok.depresion  { background:rgba(192,57,43,0.07); border-color:rgba(192,57,43,0.25); }
+.feedback-box.ok.distimia   { background:rgba(44,95,138,0.08); border-color:rgba(44,95,138,0.25); }
+.feedback-box.fail { background:rgba(201,148,26,0.08); border:1.5px solid rgba(201,148,26,0.3); }
+
+.feedback-box .fb-label {
+  font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin-bottom:6px;
+}
+.feedback-box.ok .fb-label   { color:var(--stamp-s); }
+.feedback-box.ok.depresion .fb-label  { color:var(--stamp-d); }
+.feedback-box.ok.distimia .fb-label   { color:var(--stamp-dy); }
+.feedback-box.fail .fb-label { color:var(--gold); }
+.feedback-box p { font-size:14px; color:var(--ink); line-height:1.7; }
+
+/* ═══ PROGRESS ═══ */
+.progress-wrap {
+  display:flex; align-items:center; gap:10px;
+  margin-bottom:20px;
+}
+.progress-bar {
+  flex:1; height:5px;
+  background:var(--manila2);
+  border-radius:99px; overflow:hidden;
+}
+.progress-fill {
+  height:100%;
+  background:linear-gradient(90deg,var(--gold),#e8a820);
+  border-radius:99px;
+  transition:width 0.5s cubic-bezier(.4,0,.2,1);
+}
+.progress-label { font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap; }
+
+/* ═══ BUTTONS ═══ */
+.btn {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:13px 26px;
+  border-radius:99px;
+  font-family:'DM Sans',sans-serif;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+  border:none;
+  transition:all 0.2s ease;
+}
+.btn:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,0,0,0.2); }
+.btn:active { transform:none; }
+.btn-primary { background:var(--ink); color:var(--paper); }
+.btn-gold    { background:var(--gold); color:#fff; }
+.btn-outline { background:transparent; border:2px solid var(--border); color:var(--muted); }
+.btn-outline:hover { border-color:var(--ink); color:var(--ink); }
+.btn-full { width:100%; justify-content:center; }
+.btn-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:20px; }
+
+/* ═══ DIVIDER ═══ */
+.divider { height:1px; background:var(--border); margin:22px 0; }
+
+/* ═══ SCORE SUMMARY ═══ */
+.score-grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+  margin:20px 0;
+}
+@media(max-width:480px){ .score-grid{grid-template-columns:repeat(2,1fr);} }
+
+.score-cell {
+  background:var(--manila);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:14px 10px;
+  text-align:center;
+}
+.score-cell .sc-icon { font-size:22px; display:block; margin-bottom:4px; }
+.score-cell .sc-num  { font-family:'DM Serif Display',serif; font-size:22px; color:var(--ink); display:block; }
+.score-cell .sc-lbl  { font-size:11px; color:var(--muted); font-weight:600; }
+.score-cell.highlight { background:var(--ink); }
+.score-cell.highlight .sc-num  { color:var(--gold); }
+.score-cell.highlight .sc-lbl  { color:rgba(255,255,255,0.6); }
+.score-cell.highlight .sc-icon { filter:grayscale(0); }
+
+.closing-note {
+  background:linear-gradient(135deg,rgba(201,148,26,0.08),rgba(44,95,138,0.06));
+  border:1px solid rgba(201,148,26,0.2);
+  border-radius:var(--r);
+  padding:20px 20px;
+  margin-top:20px;
+}
+.closing-note p { font-size:14px; color:var(--muted); line-height:1.8; }
+.closing-note p strong { color:var(--ink); }
+
+/* ═══ MAGNIFIER ICON ═══ */
+.magnifier {
+  font-size:48px;
+  display:block;
+  margin-bottom:12px;
+  animation:wobble 4s ease-in-out infinite;
+}
+@keyframes wobble {
+  0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)}
+}
+
+/* ═══ FINAL STARS ═══ */
+.stars { display:flex; gap:6px; font-size:24px; justify-content:center; margin:12px 0 20px; }
+.star-wrap { animation:starPop 0.4s ease both; }
+@keyframes starPop { from{transform:scale(0)}to{transform:scale(1)} }
+</style>
+</head>
+<body>
+
+<div class="desk-lamp"></div>
+
+<div class="wrapper">
+
+  <!-- ══════════════════════════
+       PANTALLA 1 — INTRO
+  ══════════════════════════ -->
+  <div class="screen active" id="s1">
+    <div class="folder-tab">📁 Caso abierto</div>
+    <div class="folder">
+      <div class="folder-body">
+        <span class="magnifier">🔍</span>
+        <h1 class="case-title">Detective de<br><em>Emociones</em></h1>
+        <p class="intro-text">
+          Algunas emociones son difíciles de entender desde adentro. En este juego vas a convertirte en detective: leerás situaciones reales y deberás descubrir si se trata de <strong>tristeza</strong>, <strong>depresión</strong> o <strong>distimia</strong>.
+        </p>
+        <p class="intro-text">
+          No se trata de un examen. Cada caso viene con una explicación que te ayudará a entender mejor lo que ocurre emocionalmente.
+        </p>
+        <div class="badge-row">
+          <div class="badge">🕵️ 4 casos</div>
+          <div class="badge">⏱ 5–7 min</div>
+          <div class="badge">💡 Sin presión</div>
+        </div>
+        <button class="btn btn-gold btn-full" onclick="goTo('s2')">Empezar investigación →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════
+       PANTALLA 2 — EXPLICACIÓN
+  ══════════════════════════ -->
+  <div class="screen" id="s2">
+    <div class="folder-tab">📋 Manual del detective</div>
+    <div class="folder">
+      <div class="folder-body">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:14%"></div></div>
+          <span class="progress-label">Preparación</span>
+        </div>
+        <h2 class="section-head">Las 3 pistas clave 🗂️</h2>
+        <p class="intro-text">Antes de los casos, aquí está tu guía de referencia. Puedes volver a esta pantalla cuando quieras.</p>
+
+        <div class="evidence-grid">
+          <div class="evidence-card tristeza">
+            <span class="ev-icon">🌦️</span>
+            <div class="ev-label">Tristeza</div>
+            <div class="ev-title">Normal y pasajera</div>
+            <div class="ev-desc">Aparece después de algo difícil. Dura días. No impide vivir tu vida con el tiempo.</div>
+          </div>
+          <div class="evidence-card depresion">
+            <span class="ev-icon">⛈️</span>
+            <div class="ev-label">Depresión</div>
+            <div class="ev-title">Intensa y limitante</div>
+            <div class="ev-desc">Ánimo muy bajo, falta de energía total, dura semanas. Interrumpe el día a día.</div>
+          </div>
+          <div class="evidence-card distimia">
+            <span class="ev-icon">🌫️</span>
+            <div class="ev-label">Distimia</div>
+            <div class="ev-title">Persistente y silenciosa</div>
+            <div class="ev-desc">Nube gris constante por más de un año. Funciona… pero con esfuerzo. No siempre hay razón clara.</div>
+          </div>
+        </div>
+
+        <div class="clue-strip">
+          <span class="clue-icon">⏱️</span>
+          <div class="clue-text"><strong>Tiempo:</strong> La tristeza dura días. La depresión, semanas o meses con alta intensidad. La distimia dura más de un año, con ánimo bajo casi siempre.</div>
+        </div>
+        <div class="clue-strip">
+          <span class="clue-icon">⚡</span>
+          <div class="clue-text"><strong>Intensidad:</strong> La tristeza se siente pero puedes seguir. La depresión es muy intensa y dificulta todo. La distimia es moderada pero constante.</div>
+        </div>
+        <div class="clue-strip">
+          <span class="clue-icon">🔍</span>
+          <div class="clue-text"><strong>Causa:</strong> La tristeza suele tener razón clara. La depresión puede o no tenerla. La distimia muchas veces no tiene una causa específica.</div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-outline" onclick="goTo('s1')">← Atrás</button>
+          <button class="btn btn-gold" onclick="goTo('s3')">Primer caso →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════
+       PANTALLA 3 — CASO 1
+  ══════════════════════════ -->
+  <div class="screen" id="s3">
+    <div class="folder-tab">📂 Caso #001 — Sofía</div>
+    <div class="folder">
+      <div class="folder-body">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:30%"></div></div>
+          <span class="progress-label">Caso 1 de 4</span>
+        </div>
+        <div class="case-header">
+          <div class="case-num">1</div>
+          <div class="case-meta">
+            <small>Expediente activo</small>
+            <strong>El caso de Sofía, 14 años</strong>
+          </div>
+        </div>
+        <div class="testimony">
+          <p>
+            Hoy me enteré de que no quedé en el equipo de basquetbol. Practiqué mucho, de verdad que sí. Estoy muy triste y no tengo ganas de hacer nada en este momento. Mañana tengo que ir al colegio igual, pero esta tarde solo quiero quedarme en mi cuarto escuchando música.
+          </p>
+          <div class="testimony-name">🎽 Sofía · Después de conocer los resultados</div>
+        </div>
+
+        <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">🔎 <strong>Tu misión:</strong> ¿Qué está viviendo Sofía?</p>
+
+        <div class="options" id="opts-c1">
+          <button class="opt-btn tristeza" data-case="1" data-val="tristeza" onclick="answer(this,1,'tristeza','tristeza')">
+            <div class="opt-icon">🌦️</div> Tristeza
+          </button>
+          <button class="opt-btn depresion" data-case="1" data-val="depresion" onclick="answer(this,1,'depresion','tristeza')">
+            <div class="opt-icon">⛈️</div> Depresión
+          </button>
+          <button class="opt-btn distimia" data-case="1" data-val="distimia" onclick="answer(this,1,'distimia','tristeza')">
+            <div class="opt-icon">🌫️</div> Distimia
+          </button>
+        </div>
+
+        <div class="feedback-box" id="fb-c1">
+          <div class="fb-label" id="fb-c1-label"></div>
+          <p id="fb-c1-text"></p>
+        </div>
+
+        <div class="btn-row" id="next-c1" style="display:none">
+          <button class="btn btn-outline" onclick="goTo('s2')">← Guía</button>
+          <button class="btn btn-gold" onclick="goTo('s4')">Siguiente caso →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════
+       PANTALLA 4 — CASO 2
+  ══════════════════════════ -->
+  <div class="screen" id="s4">
+    <div class="folder-tab">📂 Caso #002 — Mateo</div>
+    <div class="folder">
+      <div class="folder-body">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:48%"></div></div>
+          <span class="progress-label">Caso 2 de 4</span>
+        </div>
+        <div class="case-header">
+          <div class="case-num">2</div>
+          <div class="case-meta">
+            <small>Expediente activo</small>
+            <strong>El caso de Mateo, 16 años</strong>
+          </div>
+        </div>
+        <div class="testimony">
+          <p>
+            Hace como tres semanas que no puedo levantarme bien por las mañanas. Me siento sin energía total, no quiero comer, no duermo bien y todo me parece inútil. Me costó mucho terminar la separación de mis papás… Antes era bueno en la escuela, pero ahora no me importa casi nada. No hablo con mis amigos desde hace días.
+          </p>
+          <div class="testimony-name">📖 Mateo · Diario personal</div>
+        </div>
+
+        <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">🔎 <strong>Tu misión:</strong> ¿Qué está viviendo Mateo?</p>
+
+        <div class="options" id="opts-c2">
+          <button class="opt-btn tristeza" data-val="tristeza" onclick="answer(this,2,'tristeza','depresion')">
+            <div class="opt-icon">🌦️</div> Tristeza
+          </button>
+          <button class="opt-btn depresion" data-val="depresion" onclick="answer(this,2,'depresion','depresion')">
+            <div class="opt-icon">⛈️</div> Depresión
+          </button>
+          <button class="opt-btn distimia" data-val="distimia" onclick="answer(this,2,'distimia','depresion')">
+            <div class="opt-icon">🌫️</div> Distimia
+          </button>
+        </div>
+
+        <div class="feedback-box" id="fb-c2">
+          <div class="fb-label" id="fb-c2-label"></div>
+          <p id="fb-c2-text"></p>
+        </div>
+
+        <div class="btn-row" id="next-c2" style="display:none">
+          <button class="btn btn-outline" onclick="goTo('s2')">← Guía</button>
+          <button class="btn btn-gold" onclick="goTo('s5')">Siguiente caso →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════
+       PANTALLA 5 — CASO 3
+  ══════════════════════════ -->
+  <div class="screen" id="s5">
+    <div class="folder-tab">📂 Caso #003 — Camila</div>
+    <div class="folder">
+      <div class="folder-body">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:65%"></div></div>
+          <span class="progress-label">Caso 3 de 4</span>
+        </div>
+        <div class="case-header">
+          <div class="case-num">3</div>
+          <div class="case-meta">
+            <small>Expediente activo</small>
+            <strong>El caso de Camila, 15 años</strong>
+          </div>
+        </div>
+        <div class="testimony">
+          <p>
+            No sé cómo explicarlo… No estoy "destruida" ni llorando todo el tiempo. Pero desde hace más de un año siento como si tuviera una nube encima. Me cuesta conectar con las cosas que antes me emocionaban. Sigo yendo al colegio, salgo con amigas, pero todo me cuesta el doble de esfuerzo. Nadie lo nota porque "parezco bien", pero por dentro me siento apagada. No recuerdo cuándo fue la última vez que me sentí de verdad bien.
+          </p>
+          <div class="testimony-name">💬 Camila · En conversación con su psicóloga</div>
+        </div>
+
+        <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">🔎 <strong>Tu misión:</strong> ¿Qué está viviendo Camila?</p>
+
+        <div class="options" id="opts-c3">
+          <button class="opt-btn tristeza" data-val="tristeza" onclick="answer(this,3,'tristeza','distimia')">
+            <div class="opt-icon">🌦️</div> Tristeza
+          </button>
+          <button class="opt-btn depresion" data-val="depresion" onclick="answer(this,3,'depresion','distimia')">
+            <div class="opt-icon">⛈️</div> Depresión
+          </button>
+          <button class="opt-btn distimia" data-val="distimia" onclick="answer(this,3,'distimia','distimia')">
+            <div class="opt-icon">🌫️</div> Distimia
+          </button>
+        </div>
+
+        <div class="feedback-box" id="fb-c3">
+          <div class="fb-label" id="fb-c3-label"></div>
+          <p id="fb-c3-text"></p>
+        </div>
+
+        <div class="btn-row" id="next-c3" style="display:none">
+          <button class="btn btn-outline" onclick="goTo('s2')">← Guía</button>
+          <button class="btn btn-gold" onclick="goTo('s6')">Último caso →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════
+       PANTALLA 6 — CASO 4
+  ══════════════════════════ -->
+  <div class="screen" id="s6">
+    <div class="folder-tab">📂 Caso #004 — Andrés</div>
+    <div class="folder">
+      <div class="folder-body">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:82%"></div></div>
+          <span class="progress-label">Caso 4 de 4</span>
+        </div>
+        <div class="case-header">
+          <div class="case-num">4</div>
+          <div class="case-meta">
+            <small>Expediente activo</small>
+            <strong>El caso de Andrés, 17 años</strong>
+          </div>
+        </div>
+        <div class="testimony">
+          <p>
+            Ayer fue el último día en mi trabajo de verano y hoy me di cuenta de que extraño a mis compañeros. Me siento un poco solo esta semana. Es raro terminar algo que disfrutaba tanto. Sé que voy a estar bien, pero ahorita simplemente me siento melancólico. Creo que en unos días va a pasar.
+          </p>
+          <div class="testimony-name">🎧 Andrés · Mensaje de voz a su mejor amigo</div>
+        </div>
+
+        <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">🔎 <strong>Tu misión:</strong> ¿Qué está viviendo Andrés?</p>
+
+        <div class="options" id="opts-c4">
+          <button class="opt-btn tristeza" data-val="tristeza" onclick="answer(this,4,'tristeza','tristeza')">
+            <div class="opt-icon">🌦️</div> Tristeza
+          </button>
+          <button class="opt-btn depresion" data-val="depresion" onclick="answer(this,4,'depresion','tristeza')">
+            <div class="opt-icon">⛈️</div> Depresión
+          </button>
+          <button class="opt-btn distimia" data-val="distimia" onclick="answer(this,4,'distimia','tristeza')">
+            <div class="opt-icon">🌫️</div> Distimia
+          </button>
+        </div>
+
+        <div class="feedback-box" id="fb-c4">
+          <div class="fb-label" id="fb-c4-label"></div>
+          <p id="fb-c4-text"></p>
+        </div>
+
+        <div class="btn-row" id="next-c4" style="display:none">
+          <button class="btn btn-outline" onclick="goTo('s2')">← Guía</button>
+          <button class="btn btn-gold" onclick="showFinal()">Ver resultados →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════
+       PANTALLA FINAL
+  ══════════════════════════ -->
+  <div class="screen" id="s-final">
+    <div class="folder-tab">🏅 Caso cerrado</div>
+    <div class="folder">
+      <div class="folder-body">
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+          <span class="progress-label">Completado</span>
+        </div>
+
+        <div style="text-align:center; margin-bottom:8px;">
+          <span style="font-size:52px;">🕵️</span>
+        </div>
+        <h2 class="section-head" style="text-align:center;">Investigación completada</h2>
+
+        <div class="stars" id="stars-row"></div>
+
+        <div class="score-grid">
+          <div class="score-cell highlight">
+            <span class="sc-icon">🎯</span>
+            <span class="sc-num" id="final-score">0</span>
+            <span class="sc-lbl">Aciertos</span>
+          </div>
+          <div class="score-cell">
+            <span class="sc-icon">🌦️</span>
+            <span class="sc-num">2</span>
+            <span class="sc-lbl">Tristeza</span>
+          </div>
+          <div class="score-cell">
+            <span class="sc-icon">⛈️</span>
+            <span class="sc-num">1</span>
+            <span class="sc-lbl">Depresión</span>
+          </div>
+          <div class="score-cell">
+            <span class="sc-icon">🌫️</span>
+            <span class="sc-num">1</span>
+            <span class="sc-lbl">Distimia</span>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2 class="section-head">🌱 Para cerrar…</h2>
+        <div class="closing-note">
+          <p>
+            Saber distinguir entre la tristeza, la depresión y la distimia no es solo un dato curioso: <strong>es una herramienta real.</strong><br><br>
+            Cuando podemos ponerle nombre a lo que sentimos, es más fácil entenderlo, hablarlo y pedir ayuda a tiempo. No hay emociones "malas" — hay emociones que necesitan más atención y acompañamiento.<br><br>
+            Si algo de lo que viste en estos casos te resonó, eso está bien. <strong>Tienes personas a tu alrededor que pueden acompañarte.</strong> Tu terapeuta, psiquiatra u orientador son aliados en este proceso. 💙
+          </p>
+        </div>
+
+        <div class="clue-strip" style="margin-top:16px;">
+          <span class="clue-icon">💡</span>
+          <div class="clue-text"><strong>Recuerda:</strong> entender tus emociones es un acto de valentía y cuidado. Seguir aprendiendo sobre ti mismo/a marca la diferencia.</div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-outline" onclick="restart()">🔄 Jugar de nuevo</button>
+          <button class="btn btn-gold" onclick="goTo('s2')">📋 Ver guía</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+// ── STATE ──
+let scores = { total:0 };
+
+// ── FEEDBACK DATA ──
+const feedbacks = {
+  1: {
+    correct: 'tristeza',
+    ok: {
+      cls: 'ok tristeza',
+      label: '✔ ¡Correcto! Es tristeza',
+      text: 'Sofía tiene una razón muy clara (no quedar en el equipo) y su tristeza aparece justo después de ese momento. Siente que no quiere hacer nada hoy, pero planea seguir su vida mañana. Eso es una tristeza normal y saludable.'
+    },
+    fail: {
+      cls: 'fail',
+      label: '💡 Casi — era tristeza',
+      text: 'En este caso lo que vive Sofía es tristeza. Hay una causa clara y reciente, dura solo ese momento, y ella misma siente que mañana seguirá. No hay un patrón prolongado ni una intensidad que impida su vida.'
+    }
+  },
+  2: {
+    correct: 'depresion',
+    ok: {
+      cls: 'ok depresion',
+      label: '✔ ¡Correcto! Es depresión',
+      text: 'Mateo lleva tres semanas sin poder funcionar bien: no come, no duerme, se alejó de amigos y perdió interés en la escuela. Hay una causa fuerte (la separación de sus papás) y la intensidad es alta. Eso corresponde a un episodio depresivo.'
+    },
+    fail: {
+      cls: 'fail',
+      label: '💡 Casi — era depresión',
+      text: 'Lo que vive Mateo es una depresión. La intensidad es alta, dura semanas, y está afectando muchas áreas de su vida (escuela, amigos, sueño, alimentación). Tiene una causa identificable y reciente. Eso lo distingue de la distimia.'
+    }
+  },
+  3: {
+    correct: 'distimia',
+    ok: {
+      cls: 'ok distimia',
+      label: '✔ ¡Correcto! Es distimia',
+      text: 'Camila describe más de un año con un ánimo bajo constante. No está "destruida" pero todo le cuesta el doble. Sigue funcionando, pero sin sentirse bien. No tiene una causa clara. Eso es exactamente lo que caracteriza a la distimia: persistente, silenciosa, agotadora.'
+    },
+    fail: {
+      cls: 'fail',
+      label: '💡 Casi — era distimia',
+      text: 'El caso de Camila es distimia. La clave está en: más de un año, sin causa clara, sigue funcionando pero con mucho esfuerzo. No es una tristeza pasajera ni una depresión intensa — es esa "nube gris" que no se va.'
+    }
+  },
+  4: {
+    correct: 'tristeza',
+    ok: {
+      cls: 'ok tristeza',
+      label: '✔ ¡Correcto! Es tristeza',
+      text: 'Andrés siente melancolía por algo que terminó y tiene razón clara para sentirse así. Incluso él mismo reconoce que "en unos días va a pasar". Esa conciencia de que mejorará y la causa específica son señales de tristeza normal.'
+    },
+    fail: {
+      cls: 'fail',
+      label: '💡 Casi — era tristeza',
+      text: 'Andrés está viviendo tristeza. Tiene una razón concreta (terminar su trabajo), él mismo anticipa que mejorará, y no hay señales de duración prolongada ni de que afecte todas las áreas de su vida.'
+    }
+  }
+};
+
+function answer(btn, caseNum, chosen, correct) {
+  const opts = document.querySelectorAll(`#opts-c${caseNum} .opt-btn`);
+  opts.forEach(b => {
+    b.disabled = true;
+    if (b.dataset.val === correct) b.classList.add('correct');
+    else if (b === btn && chosen !== correct) b.classList.add('wrong');
+  });
+
+  const data = feedbacks[caseNum];
+  const isOk = chosen === correct;
+  if (isOk) scores.total++;
+
+  const fb = document.getElementById(`fb-c${caseNum}`);
+  const fl = document.getElementById(`fb-c${caseNum}-label`);
+  const ft = document.getElementById(`fb-c${caseNum}-text`);
+
+  const info = isOk ? data.ok : data.fail;
+  fb.className = `feedback-box show ${info.cls}`;
+  fl.textContent = info.label;
+  ft.textContent = info.text;
+
+  document.getElementById(`next-c${caseNum}`).style.display = 'flex';
+}
+
+function showFinal() {
+  document.getElementById('final-score').textContent = `${scores.total}/4`;
+  const row = document.getElementById('stars-row');
+  row.innerHTML = '';
+  for (let i=0; i<4; i++) {
+    const s = document.createElement('span');
+    s.className = 'star-wrap';
+    s.style.animationDelay = (i*0.1)+'s';
+    s.textContent = i < scores.total ? '⭐' : '☆';
+    row.appendChild(s);
+  }
+  goTo('s-final');
+}
+
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function restart() {
+  scores.total = 0;
+  // Reset all cases
+  [1,2,3,4].forEach(n => {
+    const opts = document.querySelectorAll(`#opts-c${n} .opt-btn`);
+    opts.forEach(b => { b.disabled=false; b.classList.remove('correct','wrong'); });
+    const fb = document.getElementById(`fb-c${n}`);
+    if(fb){ fb.className='feedback-box'; }
+    const nx = document.getElementById(`next-c${n}`);
+    if(nx){ nx.style.display='none'; }
+  });
+  goTo('s1');
+}
+</script>
+</body>
+</html>
